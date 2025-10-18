@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speed Visualizer</title>
+    <style>
+        :root {
+            font-family: Arial, sans-serif;
+            --snail-scale: 2; /* pixels per m/s */
+            --fish-scale: 4;
+            --human-scale: 6;
+            --car-scale: 8;
+            --plane-scale: 12;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background: #f0f4f8;
+            color: #333;
+        }
+        header {
+            text-align: center;
+            padding: 1rem;
+            background: #2c3e50;
+            color: #ecf0f1;
+        }
+        h1 {
+            margin: 0;
+            font-size: 1.8rem;
+        }
+        #controls {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 1rem;
+            background: #ecf0f1;
+        }
+        #controls input[type="number"] {
+            width: 120px;
+            padding: 0.4rem;
+            font-size: 1rem;
+        }
+        #controls select {
+            padding: 0.4rem;
+            font-size: 1rem;
+        }
+        #controls button {
+            padding: 0.5rem 1rem;
+            font-size: 1rem;
+            border: none;
+            background: #3498db;
+            color: #fff;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        #controls button:hover {
+            background: #2980b9;
+        }
+        .scene-container {
+            width: 90%;
+            margin: 1rem auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .scene {
+            position: relative;
+            overflow: hidden;
+            height: 80px;
+            border-radius: 6px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        /* Backgrounds for each scene */
+        /* Snail scene: large alternating blades of grass to convey the tiny scale. */
+        .scene.snail {
+            background:
+                repeating-linear-gradient(
+                    90deg,
+                    #7ec850 0px,
+                    #7ec850 20px,
+                    #5aa62a 20px,
+                    #5aa62a 40px
+                );
+        }
+        /* Fish scene: gentle blue gradient representing water depth */
+        .scene.fish {
+            background: linear-gradient(to bottom, #64b5f6 60%, #1976d2 40%);
+        }
+        .scene.human {
+            /* Wooden planks of a boardwalk */
+            background: repeating-linear-gradient(
+                90deg,
+                #d2b48c 0px,
+                #d2b48c 60px,
+                #c8a567 60px,
+                #c8a567 120px
+            );
+        }
+        .scene.car {
+            /* Asphalt with dashed lane markings */
+            background:
+                #666
+                repeating-linear-gradient(
+                    90deg,
+                    #f7f7f7 0px,
+                    #f7f7f7 30px,
+                    rgba(0,0,0,0) 30px,
+                    rgba(0,0,0,0) 60px
+                );
+        }
+        .scene.plane {
+            background: linear-gradient(to bottom, #81cfff 0%, #b1e5ff 100%);
+        }
+        /* Clouds for plane scene using pseudo-elements */
+        .scene.plane::before, .scene.plane::after {
+            content: "";
+            position: absolute;
+            width: 80px;
+            height: 30px;
+            background: #fff;
+            border-radius: 20px;
+            opacity: 0.8;
+        }
+        /* first cloud */
+        .scene.plane::before {
+            top: 10px;
+            left: 20px;
+            box-shadow: 30px 10px 0 0 #fff, 60px 5px 0 0 #fff;
+        }
+        /* second cloud */
+        .scene.plane::after {
+            top: 40px;
+            left: 200px;
+            box-shadow: 40px 8px 0 0 #fff, 70px 12px 0 0 #fff;
+        }
+        /* Actors */
+        .actor {
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 2rem;
+        }
+        .label {
+            position: absolute;
+            left: 10px;
+            top: 5px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #444;
+        }
+        footer {
+            margin-top: 2rem;
+            padding: 1rem;
+            background: #ecf0f1;
+            font-size: 0.8rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0.5rem;
+        }
+        th, td {
+            border: 1px solid #ccc;
+            padding: 0.4rem;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Speed Visualizer</h1>
+        <p>Enter a speed and see how different objects move relative to their environments.</p>
+    </header>
+    <div id="controls">
+        <input type="number" id="speedInput" placeholder="Speed" min="0" step="any">
+        <select id="unitSelect">
+            <option value="mps">m/s</option>
+            <option value="kmph">km/h</option>
+            <option value="mph">mph</option>
+            <option value="ftps">ft/s</option>
+        </select>
+        <button id="startButton">Start</button>
+    </div>
+    <div class="scene-container">
+        <div class="scene snail">
+            <div class="label">Snail</div>
+            <div class="actor" id="snailActor">🐌</div>
+        </div>
+        <div class="scene fish">
+            <div class="label">Fish</div>
+            <div class="actor" id="fishActor">🐟</div>
+        </div>
+        <div class="scene human">
+            <div class="label">Human</div>
+            <div class="actor" id="humanActor">🚶</div>
+        </div>
+        <div class="scene car">
+            <div class="label">Car</div>
+            <div class="actor" id="carActor">🚗</div>
+        </div>
+        <div class="scene plane">
+            <div class="label">Airplane</div>
+            <!-- Use the airplane departure emoji which is oriented horizontally to the right -->
+            <div class="actor" id="planeActor">🛫</div>
+        </div>
+    </div>
+    <footer>
+        <p><strong>Typical Speeds Reference:</strong></p>
+        <table>
+            <tr><th>Object</th><th>Typical Speed</th><th>Citation</th></tr>
+            <tr><td>Snail</td><td>1&nbsp;mm/s (0.001&nbsp;m/s)</td><td>Snails move at a proverbially low speed—around 1&nbsp;mm/s for adult <em>Helix&nbsp;lucorum</em>【952826259485046†L219-L223】.</td></tr>
+            <tr><td>Fish</td><td>20&nbsp;kph (≈5.56&nbsp;m/s)</td><td>The fastest fish—sailfish and wahoo—can exceed 90&nbsp;kph, tuna and marlin around 50&nbsp;kph, and “the average fish” have a maximum speed of about 20&nbsp;kph【513167970431725†L608-L610】.</td></tr>
+            <tr><td>Human</td><td>1&nbsp;m/s (3.6&nbsp;km/h)</td><td>The average human walking speed is roughly 1&nbsp;m/s or 3.6&nbsp;km/h【734444780459732†L56-L59】.</td></tr>
+            <tr><td>Car</td><td>50&nbsp;km/h (≈13.89&nbsp;m/s)</td><td>A typical car speed on residential roads is about 50&nbsp;km/h【734444780459732†L77-L79】.</td></tr>
+            <tr><td>Airliner</td><td>900&nbsp;km/h (≈250&nbsp;m/s)</td><td>A commercial airliner’s cruising speed is roughly 800–1000&nbsp;km/h【734444780459732†L100-L101】.</td></tr>
+        </table>
+        <p>Enter a speed above to animate the icons at that speed. The pixel motion per second is scaled differently for each scene to give a more intuitive visualisation: the snail moves the slowest and the airplane the fastest. Units are converted to metres per second for calculations.</p>
+    </footer>
+    <script>
+    /**
+     * Convert a numerical speed from the user into metres per second based on the
+     * selected unit. Unsupported units return the raw value. Negative or
+     * non‑numeric inputs are coerced to zero.
+     *
+     * @param {string|number} value – the raw value from the input element
+     * @param {string} unit – one of 'mps', 'kmph', 'mph', 'ftps'
+     * @returns {number} metres per second
+     */
+    function convertToMps(value, unit) {
+        const v = parseFloat(value);
+        if (isNaN(v) || v < 0) return 0;
+        switch (unit) {
+            case 'mps':
+                return v;
+            case 'kmph':
+                return v * 1000 / 3600;
+            case 'mph':
+                return v * 1609.344 / 3600;
+            case 'ftps':
+                return v * 0.3048;
+            default:
+                return v;
+        }
+    }
+
+    /**
+     * Define categories for our visualisation. Each category includes:
+     *  - a key used as a class on its scene element
+     *  - the element ID of the actor icon
+     *  - a typical speed in metres per second (used for scaling)
+     *  - a speed range in m/s that determines when this category becomes active
+     */
+    const categories = [
+        {
+            key: 'snail',
+            actorId: 'snailActor',
+            typical: 0.001,        // 1 mm/s ≈ 0.001 m/s【952826259485046†L219-L223】
+            min: 0,
+            max: 0.1,              // up to 0.1 m/s (10 cm/s) shows a snail
+            orientation: 'scaleX(-1)' // flip horizontally so the snail faces right
+        },
+        {
+            key: 'human',
+            actorId: 'humanActor',
+            typical: 1,            // average walking speed ≈1 m/s【734444780459732†L56-L59】
+            min: 0.1,
+            max: 2,
+            orientation: 'scaleX(-1)' // flip to face right (🚶 usually faces left)
+        },
+        {
+            key: 'fish',
+            actorId: 'fishActor',
+            typical: 5.56,         // “average fish” ≈20 km/h ≈5.56 m/s【513167970431725†L608-L610】
+            min: 2,
+            max: 10,
+            orientation: ''       // keep default orientation; fish emoji typically faces right
+        },
+        {
+            key: 'car',
+            actorId: 'carActor',
+            typical: 13.89,        // residential road speed ≈50 km/h ≈13.89 m/s【734444780459732†L77-L79】
+            min: 10,
+            max: 100,
+            orientation: 'scaleX(-1)' // flip car to face right (🚗 emoji faces left)
+        },
+        {
+            key: 'plane',
+            actorId: 'planeActor',
+            typical: 250,          // airliner cruising ≈900 km/h ≈250 m/s【734444780459732†L100-L101】
+            min: 100,
+            max: Infinity,
+            orientation: ''       // plane departure emoji is already oriented to the right
+        }
+    ];
+
+    // Maintain a reference to any running animation so it can be cancelled when starting a new one.
+    let activeAnimation = null;
+
+    /**
+     * Determine the appropriate category for a given speed. Returns null if
+     * the speed does not match any range (e.g. negative speeds).
+     *
+     * @param {number} mps – speed in metres per second
+     */
+    function chooseCategory(mps) {
+        for (const cat of categories) {
+            if (mps >= cat.min && mps < cat.max) {
+                return cat;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Start the animation for the currently entered speed. This hides all
+     * scenes except for the one associated with the selected category and
+     * moves the actor across its scene at a rate that reflects the user’s
+     * chosen speed relative to the category’s typical speed. When the actor
+     * leaves the right edge, it wraps around to the left.
+     */
+    function startAnimation() {
+        // Cancel any existing animation loop
+        if (typeof activeAnimation === 'function') {
+            activeAnimation();
+            activeAnimation = null;
+        }
+        // Parse and convert the user’s input
+        const speedValue = document.getElementById('speedInput').value;
+        const unit = document.getElementById('unitSelect').value;
+        const mps = convertToMps(speedValue, unit);
+        if (mps <= 0) {
+            return;
+        }
+        // Determine which category to use based on the speed
+        const category = chooseCategory(mps);
+        if (!category) {
+            return;
+        }
+        // Hide all scenes and reset actor transforms
+        document.querySelectorAll('.scene').forEach(scene => {
+            scene.style.display = 'none';
+            const actor = scene.querySelector('.actor');
+            if (actor) actor.style.transform = 'translateX(0) translateY(-50%)';
+        });
+        // Show the selected scene
+        const sceneElement = document.querySelector(`.scene.${category.key}`);
+        sceneElement.style.display = 'block';
+        const actor = document.getElementById(category.actorId);
+        // Determine pixel speed. When the speed equals the category’s typical
+        // speed, we want the actor to traverse the full width in about 10 seconds.
+        const desiredTraverseTime = 10; // seconds for a typical speed
+        const sceneWidth = sceneElement.clientWidth;
+        const actorWidth = actor.clientWidth;
+        const totalDistance = sceneWidth + actorWidth;
+        const pixelsPerSecond = totalDistance / desiredTraverseTime * (mps / category.typical);
+        let position = 0;
+        let lastTime;
+        let frameId;
+        function step(timestamp) {
+            if (lastTime === undefined) lastTime = timestamp;
+            const delta = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+            position += pixelsPerSecond * delta;
+            if (position > totalDistance) {
+                position = -actorWidth;
+            }
+            // Compose the transform string: first translate horizontally and vertically, then apply any orientation.
+            const transformStr = `translateX(${position}px) translateY(-50%)` + (category.orientation ? ` ${category.orientation}` : '');
+            actor.style.transform = transformStr;
+            frameId = requestAnimationFrame(step);
+        }
+        frameId = requestAnimationFrame(step);
+        // Store a cancellation function
+        activeAnimation = () => cancelAnimationFrame(frameId);
+    }
+    // Attach click handler to the Start button
+    document.getElementById('startButton').addEventListener('click', startAnimation);
+    </script>
+</body>
+</html>
